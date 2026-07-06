@@ -1,6 +1,6 @@
 {
   "name": "venetianblinds",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Evenly sample context windows from a text file.",
   "license": "Unlicense",
   "bin": {

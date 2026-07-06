@@ -13,7 +13,7 @@ The first character and final character are always included.
 ## Usage
 
 ```bash
-node venetianblinds.js --samples=12 path/to/file.txt
+node venetianblinds.js path/to/file.txt
 ```
 
 After cloning from GitHub:
@@ -21,19 +21,19 @@ After cloning from GitHub:
 ```bash
 gh repo clone firasd/venetianblinds
 cd venetianblinds
-node venetianblinds.js --samples=12 ../some-file.txt
+node venetianblinds.js ../some-file.txt
 ```
 
 You can also run it directly through `npx` from the GitHub repo:
 
 ```bash
-npx github:firasd/venetianblinds --samples=12 path/to/file.txt
+npx github:firasd/venetianblinds path/to/file.txt
 ```
 
 ## Options
 
 ```text
---samples, -s          Number of evenly spaced samples. Minimum 2.
+--samples, -s          Number of evenly spaced samples. Minimum 2, default 20.
                        Character 0 and the final character are always included.
 
 --context-range, -c    Total characters to show around each sample.
@@ -48,16 +48,22 @@ npx github:firasd/venetianblinds --samples=12 path/to/file.txt
 
 ## Examples
 
-Sample a play in 20 slices:
+Sample a play in 20 slices, using the default sample count:
 
 ```bash
-node venetianblinds.js --samples=20 macbeth.txt
+node venetianblinds.js macbeth.txt
 ```
 
 Use a wider context window:
 
 ```bash
-node venetianblinds.js --samples=20 --context-range=300 macbeth.txt
+node venetianblinds.js --context-range=300 macbeth.txt
+```
+
+Choose a specific number of samples:
+
+```bash
+node venetianblinds.js --samples=12 macbeth.txt
 ```
 
 Get compact JSON for another script:

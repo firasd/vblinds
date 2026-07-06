@@ -6,22 +6,25 @@ const path = require('path');
 
 const MIN_CONTEXT_RANGE = 10;
 const MAX_CONTEXT_RANGE = 500;
+const DEFAULT_SAMPLES = 20;
 const DEFAULT_CONTEXT_RANGE = 120;
 
 function printUsage() {
   const name = path.basename(process.argv[1] || 'venetianblinds.js');
   console.log(`Usage:
-  node ${name} --samples=<count> [--context-range=<chars>] [--json] <file>
+  node ${name} [--samples=<count>] [--context-range=<chars>] [--json] <file>
 
 Options:
   --samples, -s          Number of evenly spaced samples. Minimum 2.
-                         Character 0 and the final character are always included.
+                         Default ${DEFAULT_SAMPLES}. Character 0 and the final
+                         character are always included.
   --context-range, -c    Total characters to show around each sample.
                          Min ${MIN_CONTEXT_RANGE}, max ${MAX_CONTEXT_RANGE}, default ${DEFAULT_CONTEXT_RANGE}.
   --json                 Emit machine-readable JSON.
   --help, -h             Show this help.
 
 Examples:
+  node ${name} macbeth.txt
   node ${name} --samples=12 macbeth.txt
   node ${name} -s 20 -c 200 reactdomroot.js
 `);
@@ -52,7 +55,7 @@ function parseIntegerOption(name, value) {
 
 function parseArgs(argv) {
   const options = {
-    samples: undefined,
+    samples: DEFAULT_SAMPLES,
     contextRange: DEFAULT_CONTEXT_RANGE,
     json: false,
     file: undefined,
@@ -113,10 +116,6 @@ function parseArgs(argv) {
     }
 
     options.file = arg;
-  }
-
-  if (options.samples === undefined) {
-    fail('--samples is required');
   }
 
   if (options.samples < 2) {
