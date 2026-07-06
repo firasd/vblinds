@@ -1,0 +1,289 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const MIN_CONTEXT_RANGE = 10;
+const MAX_CONTEXT_RANGE = 500;
+const DEFAULT_CONTEXT_RANGE = 120;
+
+function printUsage() {
+  const name = path.basename(process.argv[1] || 'venetianblinds.js');
+  console.log(`Usage:
+  node ${name} --samples=<count> [--context-range=<chars>] [--json] <file>
+
+Options:
+  --samples, -s          Number of evenly spaced samples. Minimum 2.
+                         Character 0 and the final character are always included.
+  --context-range, -c    Total characters to show around each sample.
+                         Min ${MIN_CONTEXT_RANGE}, max ${MAX_CONTEXT_RANGE}, default ${DEFAULT_CONTEXT_RANGE}.
+  --json                 Emit machine-readable JSON.
+  --help, -h             Show this help.
+
+Examples:
+  node ${name} --samples=12 macbeth.txt
+  node ${name} -s 20 -c 200 reactdomroot.js
+`);
+}
+
+function fail(message) {
+  console.error(`venetianblinds: ${message}`);
+  console.error('Try --help for usage.');
+  process.exit(1);
+}
+
+function parseIntegerOption(name, value) {
+  if (value === undefined || value === '') {
+    fail(`${name} requires a value`);
+  }
+
+  if (!/^\d+$/.test(value)) {
+    fail(`${name} must be a positive integer`);
+  }
+
+  const number = Number(value);
+  if (!Number.isSafeInteger(number)) {
+    fail(`${name} is too large`);
+  }
+
+  return number;
+}
+
+function parseArgs(argv) {
+  const options = {
+    samples: undefined,
+    contextRange: DEFAULT_CONTEXT_RANGE,
+    json: false,
+    file: undefined,
+  };
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+
+    if (arg === '--help' || arg === '-h') {
+      printUsage();
+      process.exit(0);
+    }
+
+    if (arg === '--json') {
+      options.json = true;
+      continue;
+    }
+
+    if (arg === '--samples' || arg === '-s') {
+      options.samples = parseIntegerOption(arg, argv[index + 1]);
+      index += 1;
+      continue;
+    }
+
+    if (arg.startsWith('--samples=')) {
+      options.samples = parseIntegerOption('--samples', arg.slice('--samples='.length));
+      continue;
+    }
+
+    if (arg === '--context-range' || arg === '--context_range' || arg === '-c') {
+      options.contextRange = parseIntegerOption(arg, argv[index + 1]);
+      index += 1;
+      continue;
+    }
+
+    if (arg.startsWith('--context-range=')) {
+      options.contextRange = parseIntegerOption(
+        '--context-range',
+        arg.slice('--context-range='.length),
+      );
+      continue;
+    }
+
+    if (arg.startsWith('--context_range=')) {
+      options.contextRange = parseIntegerOption(
+        '--context_range',
+        arg.slice('--context_range='.length),
+      );
+      continue;
+    }
+
+    if (arg.startsWith('-')) {
+      fail(`unknown option: ${arg}`);
+    }
+
+    if (options.file !== undefined) {
+      fail(`expected one input file, got extra argument: ${arg}`);
+    }
+
+    options.file = arg;
+  }
+
+  if (options.samples === undefined) {
+    fail('--samples is required');
+  }
+
+  if (options.samples < 2) {
+    fail('--samples must be at least 2 so the head and tail can both be sampled');
+  }
+
+  if (
+    options.contextRange < MIN_CONTEXT_RANGE ||
+    options.contextRange > MAX_CONTEXT_RANGE
+  ) {
+    fail(
+      `--context-range must be between ${MIN_CONTEXT_RANGE} and ${MAX_CONTEXT_RANGE} characters`,
+    );
+  }
+
+  if (options.file === undefined) {
+    fail('missing input file');
+  }
+
+  return options;
+}
+
+function lineStartsFor(text) {
+  const starts = [0];
+  for (let index = 0; index < text.length; index += 1) {
+    if (text[index] === '\n') {
+      starts.push(index + 1);
+    }
+  }
+  return starts;
+}
+
+function lineAndColumnAt(lineStarts, position) {
+  let low = 0;
+  let high = lineStarts.length - 1;
+
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    if (lineStarts[mid] <= position) {
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+
+  const lineIndex = Math.max(0, high);
+  return {
+    line: lineIndex + 1,
+    column: position - lineStarts[lineIndex] + 1,
+  };
+}
+
+function samplePositions(textLength, samples) {
+  if (textLength === 0) {
+    fail('input file is empty');
+  }
+
+  const lastPosition = textLength - 1;
+  const gap = lastPosition / (samples - 1);
+
+  if (gap < 1) {
+    fail(
+      `--samples=${samples} would overlap for a ${textLength}-character file; use at most ${textLength}`,
+    );
+  }
+
+  const positions = [];
+  const seen = new Set();
+
+  for (let index = 0; index < samples; index += 1) {
+    const position =
+      index === samples - 1 ? lastPosition : Math.round(index * gap);
+
+    if (seen.has(position)) {
+      fail(
+        `--samples=${samples} produced overlapping character positions near ${position}`,
+      );
+    }
+
+    seen.add(position);
+    positions.push(position);
+  }
+
+  return positions;
+}
+
+function makeSamples(text, positions, contextRange) {
+  const lineStarts = lineStartsFor(text);
+  const before = Math.floor(contextRange / 2);
+  const after = contextRange - before - 1;
+
+  return positions.map((position, index) => {
+    const start = Math.max(0, position - before);
+    const end = Math.min(text.length, position + after + 1);
+    const location = lineAndColumnAt(lineStarts, position);
+
+    return {
+      sample: index + 1,
+      position,
+      line: location.line,
+      column: location.column,
+      start,
+      end,
+      snippet: text.slice(start, end),
+    };
+  });
+}
+
+function markerLine(sample) {
+  const prefix = sample.snippet.slice(0, sample.position - sample.start);
+  const lastNewline = prefix.lastIndexOf('\n');
+  const visiblePrefix = lastNewline === -1 ? prefix : prefix.slice(lastNewline + 1);
+  return `${' '.repeat(visiblePrefix.length)}^`;
+}
+
+function printTextOutput(file, textLength, contextRange, samples) {
+  console.log(`# venetianblinds`);
+  console.log(`file: ${file}`);
+  console.log(`characters: ${textLength}`);
+  console.log(`samples: ${samples.length}`);
+  console.log(`context_range: ${contextRange}`);
+  console.log('');
+
+  for (const sample of samples) {
+    console.log(
+      `--- sample ${sample.sample}/${samples.length} char ${sample.position} line ${sample.line} col ${sample.column} range ${sample.start}:${sample.end}`,
+    );
+    process.stdout.write(sample.snippet);
+    if (!sample.snippet.endsWith('\n')) {
+      process.stdout.write('\n');
+    }
+    console.log(markerLine(sample));
+    console.log('');
+  }
+}
+
+function main() {
+  const options = parseArgs(process.argv.slice(2));
+  let text;
+
+  try {
+    text = fs.readFileSync(options.file, 'utf8');
+  } catch (error) {
+    fail(`could not read ${options.file}: ${error.message}`);
+  }
+
+  const positions = samplePositions(text.length, options.samples);
+  const samples = makeSamples(text, positions, options.contextRange);
+
+  if (options.json) {
+    console.log(
+      JSON.stringify(
+        {
+          file: options.file,
+          characters: text.length,
+          samples: samples.length,
+          contextRange: options.contextRange,
+          results: samples,
+        },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+
+  printTextOutput(options.file, text.length, options.contextRange, samples);
+}
+
+main();
