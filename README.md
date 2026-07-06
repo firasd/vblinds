@@ -1,4 +1,4 @@
-# venetianblinds
+# VenetianBlinds.js
 
 Get a quick, evenly spaced look through a text file.
 
