@@ -12,7 +12,9 @@ const DEFAULT_CONTEXT_RANGE = 120;
 function printUsage() {
   const name = path.basename(process.argv[1] || 'venetianblinds.js');
   console.log(`Usage:
-  node ${name} [--samples=<count>] [--context-range=<chars>] [--json] <file>
+  node ${name} [--samples=<count>] [--context-range=<chars>] [--json] [<file>]
+
+If <file> is omitted, input is read from stdin.
 
 Options:
   --samples, -s          Number of evenly spaced samples. Minimum 2.
@@ -27,6 +29,7 @@ Examples:
   node ${name} macbeth.txt
   node ${name} --samples=12 macbeth.txt
   node ${name} -s 20 -c 200 reactdomroot.js
+  cat macbeth.txt | node ${name}
 `);
 }
 
@@ -131,10 +134,6 @@ function parseArgs(argv) {
     );
   }
 
-  if (options.file === undefined) {
-    fail('missing input file');
-  }
-
   return options;
 }
 
@@ -168,9 +167,25 @@ function lineAndColumnAt(lineStarts, position) {
   };
 }
 
+function countLines(text) {
+  // Number of lines: count of \n plus 1 (for the final unterminated line),
+  // but an empty file has 0 lines and a file ending in \n doesn't count a
+  // trailing phantom empty line.
+  if (text.length === 0) {
+    return 0;
+  }
+  let count = 1;
+  for (let index = 0; index < text.length; index += 1) {
+    if (text[index] === '\n' && index !== text.length - 1) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 function samplePositions(textLength, samples) {
   if (textLength === 0) {
-    fail('input file is empty');
+    fail('input is empty');
   }
 
   const lastPosition = textLength - 1;
@@ -178,7 +193,7 @@ function samplePositions(textLength, samples) {
 
   if (gap < 1) {
     fail(
-      `--samples=${samples} would overlap for a ${textLength}-character file; use at most ${textLength}`,
+      `--samples=${samples} would overlap for a ${textLength}-character input; use at most ${textLength}`,
     );
   }
 
@@ -202,7 +217,7 @@ function samplePositions(textLength, samples) {
   return positions;
 }
 
-function makeSamples(text, positions, contextRange) {
+function makeSamples(text, positions, contextRange, textLength) {
   const lineStarts = lineStartsFor(text);
   const before = Math.floor(contextRange / 2);
   const after = contextRange - before - 1;
@@ -211,10 +226,12 @@ function makeSamples(text, positions, contextRange) {
     const start = Math.max(0, position - before);
     const end = Math.min(text.length, position + after + 1);
     const location = lineAndColumnAt(lineStarts, position);
+    const percent = textLength <= 1 ? 0 : (position / (textLength - 1)) * 100;
 
     return {
       sample: index + 1,
       position,
+      percent,
       line: location.line,
       column: location.column,
       start,
@@ -224,53 +241,64 @@ function makeSamples(text, positions, contextRange) {
   });
 }
 
-function markerLine(sample) {
-  const prefix = sample.snippet.slice(0, sample.position - sample.start);
-  const lastNewline = prefix.lastIndexOf('\n');
-  const visiblePrefix = lastNewline === -1 ? prefix : prefix.slice(lastNewline + 1);
-  return `${' '.repeat(visiblePrefix.length)}^`;
-}
-
-function printTextOutput(file, textLength, contextRange, samples) {
+function printTextOutput(label, textLength, lineCount, contextRange, samples) {
   console.log(`# venetianblinds`);
-  console.log(`file: ${file}`);
+  console.log(`file: ${label}`);
   console.log(`characters: ${textLength}`);
+  console.log(`lines: ${lineCount}`);
   console.log(`samples: ${samples.length}`);
   console.log(`context_range: ${contextRange}`);
   console.log('');
 
   for (const sample of samples) {
+    const pct = sample.percent.toFixed(1);
     console.log(
-      `--- sample ${sample.sample}/${samples.length} char ${sample.position} line ${sample.line} col ${sample.column} range ${sample.start}:${sample.end}`,
+      `--- sample ${sample.sample}/${samples.length} (${pct}%) char ${sample.position} line ${sample.line} col ${sample.column} range ${sample.start}:${sample.end}`,
     );
     process.stdout.write(sample.snippet);
     if (!sample.snippet.endsWith('\n')) {
       process.stdout.write('\n');
     }
-    console.log(markerLine(sample));
     console.log('');
+  }
+}
+
+function readStdin() {
+  try {
+    return fs.readFileSync(0, 'utf8');
+  } catch (error) {
+    fail(`could not read stdin: ${error.message}`);
   }
 }
 
 function main() {
   const options = parseArgs(process.argv.slice(2));
   let text;
+  let label;
 
-  try {
-    text = fs.readFileSync(options.file, 'utf8');
-  } catch (error) {
-    fail(`could not read ${options.file}: ${error.message}`);
+  if (options.file === undefined) {
+    text = readStdin();
+    label = '(stdin)';
+  } else {
+    try {
+      text = fs.readFileSync(options.file, 'utf8');
+    } catch (error) {
+      fail(`could not read ${options.file}: ${error.message}`);
+    }
+    label = options.file;
   }
 
+  const lineCount = countLines(text);
   const positions = samplePositions(text.length, options.samples);
-  const samples = makeSamples(text, positions, options.contextRange);
+  const samples = makeSamples(text, positions, options.contextRange, text.length);
 
   if (options.json) {
     console.log(
       JSON.stringify(
         {
-          file: options.file,
+          file: label,
           characters: text.length,
+          lines: lineCount,
           samples: samples.length,
           contextRange: options.contextRange,
           results: samples,
@@ -282,7 +310,7 @@ function main() {
     return;
   }
 
-  printTextOutput(options.file, text.length, options.contextRange, samples);
+  printTextOutput(label, text.length, lineCount, options.contextRange, samples);
 }
 
 main();
