@@ -10,6 +10,11 @@ to peek through the whole thing without opening all of it.
 
 The first character and final character are always included.
 
+Files larger than 100 MiB are sampled with bounded-memory random-access reads.
+In this large-file mode, positions and context ranges are measured in bytes and
+line/column counts are omitted. Smaller files retain character-based positions
+and line/column reporting. Input read from stdin still uses the in-memory path.
+
 ## Usage
 
 ```bash

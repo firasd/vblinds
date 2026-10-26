@@ -8,6 +8,7 @@ const MIN_CONTEXT_RANGE = 10;
 const MAX_CONTEXT_RANGE = 500;
 const DEFAULT_SAMPLES = 20;
 const DEFAULT_CONTEXT_RANGE = 120;
+const LARGE_FILE_THRESHOLD = 100 * 1024 * 1024;
 
 function printUsage() {
   const name = path.basename(process.argv[1] || 'venetianblinds.js');
@@ -241,6 +242,35 @@ function makeSamples(text, positions, contextRange, textLength) {
   });
 }
 
+function makeLargeFileSamples(file, fileSize, positions, contextRange) {
+  const before = Math.floor(contextRange / 2);
+  const after = contextRange - before - 1;
+  const descriptor = fs.openSync(file, 'r');
+
+  try {
+    return positions.map((position, index) => {
+      const start = Math.max(0, position - before);
+      const end = Math.min(fileSize, position + after + 1);
+      const buffer = Buffer.alloc(end - start);
+      const bytesRead = fs.readSync(descriptor, buffer, 0, buffer.length, start);
+      const percent = fileSize <= 1 ? 0 : (position / (fileSize - 1)) * 100;
+
+      return {
+        sample: index + 1,
+        position,
+        percent,
+        line: null,
+        column: null,
+        start,
+        end: start + bytesRead,
+        snippet: buffer.subarray(0, bytesRead).toString('utf8'),
+      };
+    });
+  } finally {
+    fs.closeSync(descriptor);
+  }
+}
+
 function printTextOutput(label, textLength, lineCount, contextRange, samples) {
   console.log(`# venetianblinds`);
   console.log(`file: ${label}`);
@@ -263,6 +293,67 @@ function printTextOutput(label, textLength, lineCount, contextRange, samples) {
   }
 }
 
+function printLargeFileOutput(label, fileSize, contextRange, samples) {
+  console.log(`# venetianblinds`);
+  console.log(`file: ${label}`);
+  console.log(`bytes: ${fileSize}`);
+  console.log(`lines: unavailable (large-file mode)`);
+  console.log(`samples: ${samples.length}`);
+  console.log(`context_range: ${contextRange} bytes`);
+  console.log(`position_unit: bytes`);
+  console.log('');
+
+  for (const sample of samples) {
+    const pct = sample.percent.toFixed(1);
+    console.log(
+      `--- sample ${sample.sample}/${samples.length} (${pct}%) byte ${sample.position} range ${sample.start}:${sample.end}`,
+    );
+    process.stdout.write(sample.snippet);
+    if (!sample.snippet.endsWith('\n')) {
+      process.stdout.write('\n');
+    }
+    console.log('');
+  }
+}
+
+function inspectLargeFile(options) {
+  const stats = fs.statSync(options.file);
+  const positions = samplePositions(stats.size, options.samples);
+  const samples = makeLargeFileSamples(
+    options.file,
+    stats.size,
+    positions,
+    options.contextRange,
+  );
+
+  if (options.json) {
+    console.log(
+      JSON.stringify(
+        {
+          file: options.file,
+          bytes: stats.size,
+          characters: null,
+          lines: null,
+          positionUnit: 'bytes',
+          samples: samples.length,
+          contextRange: options.contextRange,
+          results: samples,
+        },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+
+  printLargeFileOutput(
+    options.file,
+    stats.size,
+    options.contextRange,
+    samples,
+  );
+}
+
 function readStdin() {
   try {
     return fs.readFileSync(0, 'utf8');
@@ -275,6 +366,24 @@ function main() {
   const options = parseArgs(process.argv.slice(2));
   let text;
   let label;
+
+  if (options.file !== undefined) {
+    let stats;
+    try {
+      stats = fs.statSync(options.file);
+    } catch (error) {
+      fail(`could not stat ${options.file}: ${error.message}`);
+    }
+
+    if (stats.size > LARGE_FILE_THRESHOLD) {
+      try {
+        inspectLargeFile(options);
+      } catch (error) {
+        fail(`could not inspect ${options.file}: ${error.message}`);
+      }
+      return;
+    }
+  }
 
   if (options.file === undefined) {
     text = readStdin();
