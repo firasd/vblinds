@@ -9,6 +9,8 @@
 // well over what `head` will show) a short vblinds overview of the whole of it,
 // then runs `head` with exactly the options and files given. It exists so that the last stage of a pipeline can
 // show what `head` cut off instead of letting the first lines pass for the whole.
+// The count and overview go to stderr, so stdout is exactly head's: `... | headvb > f`
+// and `... | headvb | grep x` behave as they would with head.
 
 const { spawnSync } = require('child_process');
 const fs = require('fs');
@@ -32,8 +34,8 @@ for (let i = 0; i < args.length; i++) {
   files.push(a);
 }
 
-function run(cmd, cmdArgs, input) {
-  const r = spawnSync(cmd, cmdArgs, { input, stdio: [input === undefined ? 'inherit' : 'pipe', 'inherit', 'inherit'] });
+function run(cmd, cmdArgs, input, out = 'inherit') {
+  const r = spawnSync(cmd, cmdArgs, { input, stdio: [input === undefined ? 'inherit' : 'pipe', out, 'inherit'] });
   if (r.error) {
     process.stderr.write(`headvb: ${cmd}: ${r.error.message}\n`);
     return 2;
@@ -47,10 +49,10 @@ const VB_ARGS = ['--samples', '8', '--context-range', '160'];
 function summary(buf, label) {
   const text = buf.toString('utf8');
   const lines = text.length === 0 ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
-  process.stdout.write(`# headvb: ${label}: ${lines} lines, ${text.length} characters; head shows ${Math.min(shown, lines)}\n`);
+  process.stderr.write(`# headvb: ${label}: ${lines} lines, ${text.length} characters; head shows ${Math.min(shown, lines)}\n`);
   if (lines > 3 * shown) {
-    run(process.execPath, [vblinds, ...VB_ARGS], buf);
-    process.stdout.write('\n# head\n');
+    run(process.execPath, [vblinds, ...VB_ARGS], buf, process.stderr.fd);
+    process.stderr.write('\n# head\n');
   }
 }
 
@@ -79,7 +81,7 @@ if (files.length === 0 || (files.length === 1 && files[0] === '-')) {
   for (const f of files) {
     if (f === '-') continue;
     let buf;
-    try { buf = fs.readFileSync(f); } catch (error) { process.stdout.write(`# headvb: ${f}: ${error.message}\n`); continue; }
+    try { buf = fs.readFileSync(f); } catch (error) { process.stderr.write(`# headvb: ${f}: ${error.message}\n`); continue; }
     summary(buf, f);
   }
   status = run('head', args);

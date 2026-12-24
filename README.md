@@ -50,6 +50,10 @@ some_command | headvb -n 20
 headvb -n 50 big.log
 ```
 
+The count and overview go to stderr, so stdout is exactly what `head` would
+print: `some_command | headvb > first.txt` and `some_command | headvb | grep x`
+work as they would with `head`.
+
 ## Options
 
 ```text
