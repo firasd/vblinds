@@ -64,7 +64,17 @@ if (files.length === 0 || (files.length === 1 && files[0] === '-')) {
     process.exit(2);
   }
   summary(input, '(stdin)');
-  status = run('head', args, input);
+  // head reads the buffered input from a temp file, not a pipe: head stops reading
+  // once it has its lines, and writing the rest into a closed pipe is an EPIPE.
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'headvb-'));
+  const tmp = path.join(dir, 'stdin');
+  try {
+    fs.writeFileSync(tmp, input);
+    status = run('head', [...args.filter((a) => a !== '-'), tmp]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 } else {
   for (const f of files) {
     if (f === '-') continue;
