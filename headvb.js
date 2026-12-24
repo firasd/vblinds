@@ -42,7 +42,7 @@ function run(cmd, cmdArgs, input) {
 }
 
 // Overview only when the input is over 3x what head shows; small samples so it stays short.
-const VB_ARGS = ['--samples', '8', '--context-range', '80'];
+const VB_ARGS = ['--samples', '8', '--context-range', '160'];
 
 function summary(buf, label) {
   const text = buf.toString('utf8');
