@@ -1,10 +1,12 @@
 {
   "name": "venetianblinds",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Evenly sample context windows from a text file.",
   "license": "Unlicense",
   "bin": {
-    "venetianblinds": "./venetianblinds.js"
+    "vblinds": "./venetianblinds.js",
+    "venetianblinds": "./venetianblinds.js",
+    "headvb": "./headvb.js"
   },
   "scripts": {
     "test": "node --test"

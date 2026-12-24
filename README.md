@@ -35,6 +35,21 @@ You can also run it directly through `npx` from the GitHub repo:
 npx github:firasd/venetianblinds path/to/file.txt
 ```
 
+## Commands
+
+Installed globally (`npm i -g github:firasd/vblinds`) it provides:
+
+- `vblinds` (also `venetianblinds`): the sampler described here.
+- `headvb`: `head`, plus a look at what `head` leaves out. It prints a
+  `vblinds` overview of the whole input (default settings, including total
+  characters and lines), then runs `head` with exactly the options and files
+  you gave it. Use it as the last stage of a pipeline in place of `head`:
+
+```bash
+some_command | headvb -n 20
+headvb -n 50 big.log
+```
+
 ## Options
 
 ```text
