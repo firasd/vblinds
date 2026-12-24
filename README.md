@@ -40,9 +40,9 @@ npx github:firasd/venetianblinds path/to/file.txt
 Installed globally (`npm i -g github:firasd/vblinds`) it provides:
 
 - `vblinds` (also `venetianblinds`): the sampler described here.
-- `headvb`: `head`, plus a look at what `head` leaves out. It prints a
-  `vblinds` overview of the whole input (default settings, including total
-  characters and lines), then runs `head` with exactly the options and files
+- `headvb`: `head`, plus a look at what `head` leaves out. It prints the total
+  lines and characters, then (when the input is over 3x what head shows) a short
+  8-sample `vblinds` overview, then runs `head` with exactly the options and files
   you gave it. Use it as the last stage of a pipeline in place of `head`:
 
 ```bash

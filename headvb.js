@@ -5,9 +5,9 @@
 //   some command | headvb [head options]
 //   headvb [head options] FILE...
 //
-// Prints a vblinds overview of the whole input (default settings, which include
-// the total character and line counts), then runs `head` with exactly the
-// options and files given. It exists so that the last stage of a pipeline can
+// Prints the input's total lines and characters, then (only when the input is
+// well over what `head` will show) a short vblinds overview of the whole of it,
+// then runs `head` with exactly the options and files given. It exists so that the last stage of a pipeline can
 // show what `head` cut off instead of letting the first lines pass for the whole.
 
 const { spawnSync } = require('child_process');
@@ -20,9 +20,13 @@ const vblinds = path.join(__dirname, 'venetianblinds.js');
 // Head options that take a value as the next argument.
 const takesValue = new Set(['-n', '-c', '--lines', '--bytes']);
 const files = [];
+let shown = 10;           // lines head will print
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--') { files.push(...args.slice(i + 1)); break; }
+  if (a === '-n' || a === '--lines') { shown = Math.abs(parseInt(args[i + 1], 10)) || shown; i++; continue; }
+  let m = a.match(/^(?:-n|--lines=)(\d+)$/) || a.match(/^-(\d+)$/);
+  if (m) { shown = parseInt(m[1], 10); continue; }
   if (takesValue.has(a)) { i++; continue; }
   if (a.startsWith('-') && a !== '-') continue;
   files.push(a);
@@ -37,6 +41,19 @@ function run(cmd, cmdArgs, input) {
   return r.status === null ? 1 : r.status;
 }
 
+// Overview only when the input is over 3x what head shows; small samples so it stays short.
+const VB_ARGS = ['--samples', '8', '--context-range', '80'];
+
+function summary(buf, label) {
+  const text = buf.toString('utf8');
+  const lines = text.length === 0 ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+  process.stdout.write(`# headvb: ${label}: ${lines} lines, ${text.length} characters; head shows ${Math.min(shown, lines)}\n`);
+  if (lines > 3 * shown) {
+    run(process.execPath, [vblinds, ...VB_ARGS], buf);
+    process.stdout.write('\n# head\n');
+  }
+}
+
 let status = 0;
 if (files.length === 0 || (files.length === 1 && files[0] === '-')) {
   let input;
@@ -46,15 +63,15 @@ if (files.length === 0 || (files.length === 1 && files[0] === '-')) {
     process.stderr.write(`headvb: could not read stdin: ${error.message}\n`);
     process.exit(2);
   }
-  run(process.execPath, [vblinds], input);
-  process.stdout.write('\n# head\n');
+  summary(input, '(stdin)');
   status = run('head', args, input);
 } else {
   for (const f of files) {
     if (f === '-') continue;
-    run(process.execPath, [vblinds, f]);
+    let buf;
+    try { buf = fs.readFileSync(f); } catch (error) { process.stdout.write(`# headvb: ${f}: ${error.message}\n`); continue; }
+    summary(buf, f);
   }
-  process.stdout.write('\n# head\n');
   status = run('head', args);
 }
 process.exit(status);
