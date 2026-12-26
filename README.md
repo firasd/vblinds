@@ -50,6 +50,15 @@ some_command | headvb -n 20
 headvb -n 50 big.log
 ```
 
+To run it through `npx` without installing, name the command with `-p`
+(plain `npx github:firasd/vblinds` always runs the sampler):
+
+```bash
+some_command | npx -p github:firasd/vblinds headvb -n 20
+```
+
+See the [headvb example](#headvb-example) for what it prints.
+
 The count and overview go to stderr, so stdout is exactly what `head` would
 print: `some_command | headvb > first.txt` and `some_command | headvb | grep x`
 work as they would with `head`.
@@ -64,6 +73,8 @@ work as they would with `head`.
                        Min 10, max 500, default 120.
 
 --context_range        Alias for --context-range.
+
+--label                Name to report for input read from stdin. Default (stdin).
 
 --json                 Emit machine-readable JSON.
 
@@ -232,6 +243,101 @@ urity_Act","views":13289,"rank":837},{"article":"Assassin's_Creed","views":13284
 :999},{"article":"Roger_Ailes","views":11867,"rank":1000}]}]}
                                                             ^
 ```
+
+## headvb Example
+
+`head` alone would show only the opening comment of the 5 MB SQLite source file.
+
+**Command:**
+
+```bash
+gh repo read-file sqlite3.c --repo clibs/sqlite | npx -p github:firasd/vblinds headvb
+```
+
+**Output:**
+
+```text
+# headvb: (stdin): 151638 lines, 5385122 characters; head shows 10
+# venetianblinds
+file: (stdin)
+characters: 5385122
+lines: 151638
+samples: 8
+context_range: 160
+
+--- sample 1/8 (0.0%) char 0 line 1 col 1 range 0:80
+/******************************************************************************
+
+--- sample 2/8 (14.3%) char 769303 line 18147 col 29 range 769223:769383
+MemStat is true.
+*/
+static void memsys5Enter(void){
+  sqlite3_mutex_enter(mem5.mutex);
+}
+static void memsys5Leave(void){
+  sqlite3_mutex_leave(mem5.mutex);
+}
+
+/
+
+--- sample 3/8 (28.6%) char 1538606 line 41545 col 1 range 1538526:1538686
+ journal files */
+  char *zFilename;            /* Name of the database file */
+  char *zJournal;             /* Name of the journal file */
+  int (*xBusyHandle
+
+--- sample 4/8 (42.9%) char 2307909 line 62636 col 34 range 2307829:2307989
+ding(pVal, enc & ~SQLITE_UTF16_ALIGNED);
+    }
+    if( (enc & SQLITE_UTF16_ALIGNED)!=0 && 1==(1&SQLITE_PTR_TO_INT(pVal->z)) ){
+      assert( (pVal->flags & (MEM
+
+--- sample 5/8 (57.1%) char 3077212 line 85756 col 19 range 3077132:3077292
+>aCol[i];
+    pCol->zName = sqlite3DbStrDup(db, pCol->zName);
+    pCol->zColl = 0;
+    pCol->zType = 0;
+    pCol->pDflt = 0;
+    pCol->zDflt = 0;
+  }
+  pNew->pS
+
+--- sample 6/8 (71.4%) char 3846515 line 107574 col 18 range 3846435:3846595
+a+5, b*10 FROM (SELECT x*3 AS a, y+10 AS b FROM t1) WHERE a>b;
+    **   \                     \_____________ subquery __________/          /
+    **    \________
+
+--- sample 7/8 (85.7%) char 4615818 line 128362 col 50 range 4615738:4615898
+t;
+    }
+  }
+  return 0;
+}
+
+/*
+** Return the filename of the database associated with a database
+** connection.
+*/
+SQLITE_API const char *sqlite3_db_filename(sq
+
+--- sample 8/8 (100.0%) char 5385121 line 151638 col 80 range 5385041:5385122
+
+/************** End of fts3_icu.c ********************************************/
+
+
+# head
+/******************************************************************************
+** This file is an amalgamation of many separate C source files from SQLite
+** version 3.8.7.1.  By combining all the individual C code files into this
+** single large file, the entire code can be compiled as a single translation
+** unit.  This allows many compilers to do optimizations that would not be
+** possible if the files were compiled separately.  Performance improvements
+** of 5% or more are commonly seen when SQLite is compiled as a single
+** translation unit.
+**
+** This file is all you need to compile SQLite.  To use SQLite in other
+```
+
 ## License
 
 Unlicense.

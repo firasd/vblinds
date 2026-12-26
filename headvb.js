@@ -51,7 +51,7 @@ function summary(buf, label) {
   const lines = text.length === 0 ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
   process.stderr.write(`# headvb: ${label}: ${lines} lines, ${text.length} characters; head shows ${Math.min(shown, lines)}\n`);
   if (lines > 3 * shown) {
-    run(process.execPath, [vblinds, ...VB_ARGS], buf, process.stderr.fd);
+    run(process.execPath, [vblinds, ...VB_ARGS, `--label=${label}`], buf, process.stderr.fd);
     process.stderr.write('\n# head\n');
   }
 }

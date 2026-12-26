@@ -75,3 +75,26 @@ test('samples a sparse large file with bounded memory', () => {
     assert.match(output.results[2].snippet, /end/);
   });
 });
+
+test('headvb overview names the file, and stdout is exactly head output', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'headvb-test-'));
+  const headvb = path.join(__dirname, '..', 'headvb.js');
+  const text = Array.from({ length: 1000 }, (_, i) => `line ${i}\n`).join('');
+
+  try {
+    const file = path.join(directory, 'big file.log');
+    fs.writeFileSync(file, text);
+
+    const named = spawnSync(process.execPath, [headvb, '-n', '2', file], { encoding: 'utf8' });
+    assert.equal(named.status, 0, named.stderr);
+    assert.equal(named.stdout, 'line 0\nline 1\n');
+    assert.ok(named.stderr.includes(`\nfile: ${file}\n`));
+
+    const piped = spawnSync(process.execPath, [headvb, '-n', '2'], { input: text, encoding: 'utf8' });
+    assert.equal(piped.status, 0, piped.stderr);
+    assert.equal(piped.stdout, 'line 0\nline 1\n');
+    assert.ok(piped.stderr.includes('\nfile: (stdin)\n'));
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

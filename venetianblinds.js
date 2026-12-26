@@ -13,7 +13,7 @@ const LARGE_FILE_THRESHOLD = 100 * 1024 * 1024;
 function printUsage() {
   const name = path.basename(process.argv[1] || 'venetianblinds.js');
   console.log(`Usage:
-  node ${name} [--samples=<count>] [--context-range=<chars>] [--json] [<file>]
+  node ${name} [--samples=<count>] [--context-range=<chars>] [--label=<name>] [--json] [<file>]
 
 If <file> is omitted, input is read from stdin.
 
@@ -23,6 +23,8 @@ Options:
                          character are always included.
   --context-range, -c    Total characters to show around each sample.
                          Min ${MIN_CONTEXT_RANGE}, max ${MAX_CONTEXT_RANGE}, default ${DEFAULT_CONTEXT_RANGE}.
+  --label                Name to report for input read from stdin.
+                         Default (stdin).
   --json                 Emit machine-readable JSON.
   --help, -h             Show this help.
 
@@ -62,6 +64,7 @@ function parseArgs(argv) {
     samples: DEFAULT_SAMPLES,
     contextRange: DEFAULT_CONTEXT_RANGE,
     json: false,
+    label: '(stdin)',
     file: undefined,
   };
 
@@ -75,6 +78,20 @@ function parseArgs(argv) {
 
     if (arg === '--json') {
       options.json = true;
+      continue;
+    }
+
+    if (arg === '--label') {
+      if (argv[index + 1] === undefined) {
+        fail('--label requires a value');
+      }
+      options.label = argv[index + 1];
+      index += 1;
+      continue;
+    }
+
+    if (arg.startsWith('--label=')) {
+      options.label = arg.slice('--label='.length);
       continue;
     }
 
@@ -387,7 +404,7 @@ function main() {
 
   if (options.file === undefined) {
     text = readStdin();
-    label = '(stdin)';
+    label = options.label;
   } else {
     try {
       text = fs.readFileSync(options.file, 'utf8');
